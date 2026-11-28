@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+﻿from datetime import datetime, timedelta
 
 import pytest
 from app.models.categorias import CategoriaGasto
@@ -52,7 +52,7 @@ def test_normalizar_texto_quita_acentos_espacios_y_signos():
 
 
 def test_normalizar_manteniendo_espacios_conserva_espacios_y_signos():
-    # El "¿" no es ASCII, asi que se pierde; el "?" y el espacio se quedan.
+    # El "Ã‚Â¿" no es ASCII, asi que se pierde; el "?" y el espacio se quedan.
     assert _normalizar_manteniendo_espacios(" ¿Qué GASTÉ? ") == "que gaste?"
 
 
@@ -171,6 +171,27 @@ def test_buscar_total_por_descripcion_ignora_acentos(db, usuario, reloj_fijo):
     assert etiqueta == "este mes"
     assert [g.descripcion for g in coincidencias] == ["Préstamo BHD"]
 
-
 def test_buscar_total_por_descripcion_sin_coincidencias(db, usuario, reloj_fijo):
     assert buscar_total_por_descripcion(db, usuario.id, "netflix") is None
+
+
+def test_desglose_categoria_sin_categoria_pide_aclaracion(db, usuario, reloj_fijo):
+    consulta = ConsultaGasto(tipo=TipoConsulta.DESGLOSE_CATEGORIA)
+
+    respuesta = responder_consulta(db, usuario.id, consulta)
+
+    assert respuesta == (
+        "No entendi de que categoria quieres el desglose. "
+        "Intenta con 'desglosame cuanto gaste en salud'."
+    )
+
+
+def test_tipo_de_consulta_desconocido_devuelve_mensaje_generico(db, usuario, reloj_fijo):
+    consulta = ConsultaGasto.model_construct(tipo="tipo_desconocido")
+
+    respuesta = responder_consulta(db, usuario.id, consulta)
+
+    assert respuesta == (
+        "No entendí tu pregunta. Intenta con '¿cuánto gasté en comida?' "
+        "o '¿cuánto gasté en total?'"
+    )

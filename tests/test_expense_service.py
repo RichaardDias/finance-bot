@@ -156,3 +156,71 @@ def test_texto_sin_sentido_devuelve_ayuda(db, groq_falso):
     respuesta = procesar_mensaje(db, NUMERO, "asdfgh")
 
     assert respuesta.startswith("👋 ¡Hola! Puedo registrar tus gastos")
+@pytest.mark.parametrize(
+    "texto,monto,categoria,descripcion",
+    [
+        ("gastei R$ 35 no almoço", 35, CategoriaGasto.COMIDA, "almoço"),
+        ("paguei R$ 120 de internet", 120, CategoriaGasto.SERVICIOS, "internet"),
+        ("comprei um lanche por 25", 25, CategoriaGasto.COMIDA, "lanche"),
+    ],
+)
+def test_registra_gastos_em_portugues(
+    db, groq_falso, texto, monto, categoria, descripcion
+):
+    groq_falso["extraer_gastos"] = [
+        ExtraccionGasto(
+            monto=monto,
+            categoria=categoria,
+            descripcion=descripcion,
+        )
+    ]
+
+    respuesta = procesar_mensaje(db, NUMERO, texto)
+
+    assert f"RD${monto:,.2f}" in respuesta
+
+    gasto = db.query(Gasto).one()
+    assert float(gasto.monto) == float(monto)
+    assert gasto.categoria == categoria
+    assert gasto.descripcion == descripcion
+def test_gasto_sem_monto_junto_com_pregunta(db, groq_falso):
+    groq_falso["extraer_gastos"] = [
+        ExtraccionGasto(
+            monto=None,
+            categoria=CategoriaGasto.OTROS,
+            descripcion="compra",
+        )
+    ]
+    groq_falso["extraer_consulta"] = ConsultaGasto(
+        tipo=TipoConsulta.POR_CATEGORIA,
+        categoria=CategoriaGasto.COMIDA,
+    )
+
+    respuesta = procesar_mensaje(
+        db, NUMERO, "gastei 50 em algo e quanto gastei em comida?"
+    )
+
+    assert "No pude identificar el monto" in respuesta
+    assert "Gastaste *RD$0.00* en comida este mes" in respuesta
+    assert db.query(Gasto).count() == 0
+
+
+def test_gasto_com_pergunta_converte_em_desglose(db, groq_falso):
+    groq_falso["extraer_gastos"] = [
+        ExtraccionGasto(
+            monto=100,
+            categoria=CategoriaGasto.COMIDA,
+            descripcion="almuerzo",
+        )
+    ]
+    groq_falso["extraer_consulta"] = ConsultaGasto(
+        tipo=TipoConsulta.POR_CATEGORIA,
+        categoria=CategoriaGasto.COMIDA,
+    )
+
+    respuesta = procesar_mensaje(
+        db, NUMERO, "gastei 100 em comida, o que gastei?"
+    )
+
+    assert "Gasto registrado" in respuesta
+    assert db.query(Gasto).count() == 1

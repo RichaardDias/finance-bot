@@ -34,6 +34,10 @@ def _normalizar(texto: str) -> str:
 PALABRAS_RECURRENCIA = [
     "cada mes", "todos los meses", "mensual", "al mes",
     "cada dia", "suscripcion",
+    "todo mes", "todos os meses", "mensal",
+    "por mes", "todo dia",
+    "assinatura", "recorrente", "recorrencia",
+    "a cada mes", "a cada mês",
 ]
 
 # Cualquier pregunta con "cuando" pide una FECHA, y lo único con fecha que el
@@ -41,27 +45,41 @@ PALABRAS_RECURRENCIA = [
 # Mandarla por el camino de consultas daba siempre una respuesta absurda
 # ("cuando es el prestamo?" se contestaba con el total gastado del mes).
 # \b evita que "cuanto" entre por aquí, que difiere en una sola letra.
-RE_CUANDO = re.compile(r"\bcuando\b")
+RE_CUANDO = re.compile(r"\b(cuando|quando)\b")
 
 PALABRAS_PREGUNTA_FIJO = [
     "pagos fijos", "gastos fijos", "mis suscripciones",
     "que debo pagar", "que tengo que pagar",
     "proximo pago", "proximos pagos",
+    "gastos fixos", "contas fixas", "despesas fixas",
+    "minhas assinaturas", "minhas contas",
+    "o que devo pagar", "o que tenho que pagar",
+    "proximo vencimento", "proximos vencimentos",
+    "proxima conta", "proximas contas",
 ]
 
 PALABRAS_PREGUNTA = [
     "cuanto", "cuanta", "cual",
     "total", "resumen", "balance", "detall", "desglos",
     "gaste en",
+    "quanto", "quanta", "qual",
+    "resumo", "saldo", "detalhe", "detalhar",
+    "despesas", "gastos", "gastei com",
+    "onde gastei", "quanto gastei",
 ]
 
 PALABRAS_SALUDO = [
     "hola", "hey", "buenas", "hi", "hello",
-    "buen dia", "buenos dias", "buenas tardes", "buenas noches", "holi", "oye"
+    "buen dia", "buenos dias", "buenas tardes", "buenas noches", "holi", "oye",
+    "oi", "ola", "e ai", "eae", "bom dia",
+    "boa tarde", "boa noite", "opa", "tudo bem",
 ]
 
 PALABRAS_GASTO = [
     "gaste", "pague", "compre", "costo",
+    "gastei", "paguei", "comprei",
+    "paguei por", "paguei no", "paguei na",
+    "gastei com", "gastei no", "gastei na",
 ]
 
 def detectar_intenciones(texto_usuario: str) -> list[Intencion]:
@@ -73,8 +91,8 @@ def detectar_intenciones(texto_usuario: str) -> list[Intencion]:
     texto_normalizado = _normalizar(texto_usuario)
     intenciones = []
 
-    for palabra in PALABRAS_SALUDO:
-        if palabra in texto_normalizado:
+    for palavra in PALABRAS_SALUDO:
+        if re.search(rf"\b{re.escape(palavra)}\b", texto_normalizado):
             intenciones.append(Intencion.SALUDO)
             break
 

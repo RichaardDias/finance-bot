@@ -2,9 +2,10 @@ from enum import Enum
 from pydantic import BaseModel, Field
 from app.models.gasto import CategoriaGasto
 from typing import Optional
+from decimal import Decimal
 
 class ExtraccionGasto(BaseModel):
-    monto: Optional[float] = Field(description="El monto gastado, como numero positivo")
+    monto: Optional[Decimal] = Field(gt=0, description="Valor gasto em reais, como número positivo")
     categoria: CategoriaGasto = Field(description="La categoria del gasto")
     descripcion: str = Field(description="Breve descripcion de en que se gasto")
 
@@ -41,7 +42,7 @@ class ConsultaGasto(BaseModel):
 
 
 class ExtraccionGastoFijo(BaseModel):
-    monto: float = Field(description="El monto a pagar cada mes")
+    monto: Decimal = Field(gt=0, description="Valor a pagar mensalmente em reais")
     categoria: CategoriaGasto = Field(description="La categoria del pago fijo")
     descripcion: str = Field(description="Que es el pago fijo, ej: 'Netflix', 'Prestamo', etc")
     dia_mes: int = Field(ge=1, le=31, description="Dia del mes en que se cobra")

@@ -21,36 +21,42 @@ def extraer_consulta(texto_usuario: str) -> ConsultaGasto:
     Analiza una pregunta y extrae tipo, categoria y periodo de tiempo.
     """
 
-    prompt_sistema = """Eres un asistente que analiza preguntas sobre gastos personales.
-    Extrae la intención de la pregunta y devuelve SOLO este JSON sin texto adicional:
-    {
-    "tipo": "total_general" | "por_categoria" | "desglose",
+    prompt_sistema = """Você é um assistente especializado em analisar perguntas sobre gastos pessoais no Brasil.
+
+Extraia a intenção da pergunta e retorne SOMENTE um JSON válido, sem texto adicional:
+
+{
+    "tipo": "total_general" | "por_categoria" | "desglose" | "desglose_categoria",
     "categoria": "comida" | "pasaje" | "cuidado_personal" | "servicios" | "salud" | "salidas" | "ahorros" | "pedidos" | "pagos" | "otros" | null,
     "periodo": "hoy" | "ayer" | "esta_semana" | "semana_pasada" | "este_mes" | "mes_pasado",
-    "dia_especifico": <numero del 1 al 31, o null> 
-    }
+    "dia_especifico": <número de 1 a 31 ou null>
+}
 
-    Reglas para "tipo":
-    - Categoria especifica: ("Cuanto gaste en comida?") -> "por_categoria" y categoria = esa categoria
-    - Desglose/detalle de UNA categoria especifica ("desglosame cuanto gaste en salud", "detalle de mis gastos en comida", "que son esos gastos de servicios") -> "desglose_categoria" y categoria = esa categoria 
-    - Total sin categoria ("Cuanto gaste?") -> "total_general" y categoria = null
-    - Resumen/desglose ("en que gaste?", "resumen") -> "desglose" y categoria = null
+Regras para "tipo":
+- Pergunta sobre uma categoria específica ("Quanto gastei com alimentação?") -> "por_categoria" e categoria correspondente.
+- Detalhamento de uma categoria ("Detalhe meus gastos com saúde") -> "desglose_categoria" e categoria correspondente.
+- Total sem categoria ("Quanto gastei?") -> "total_general" e categoria = null.
+- Resumo geral ("Onde gastei meu dinheiro?", "Mostre meu resumo") -> "desglose" e categoria = null.
 
-    Reglas para "periodo"
-    - Si NO menciona ningun periodo ni dia especifico -> "este_mes"
-    - "hoy" -> "hoy"
-    - "ayer" -> "ayer"
-    - "esta semana" / "en la semana" -> "esta_semana"
-    - "la semana pasada" -> "semana_pasada"
-    - "este mes" / "en el mes" -> "este_mes"
-    - "el mes pasado" -> "mes_pasado"
-    - SI NO menciona ningun periodo -> "este_mes"
+Regras para "periodo":
+- Se não mencionar período nem dia específico -> "este_mes".
+- "hoje" -> "hoy".
+- "ontem" -> "ayer".
+- "esta semana" ou "na semana" -> "esta_semana".
+- "semana passada" -> "semana_pasada".
+- "este mês" ou "neste mês" -> "este_mes".
+- "mês passado" -> "mes_pasado".
 
-    Reglas para "dia_especifico"
-    - Si menciona un dia puntual del mes ("el 15", "el dia 3", "el 20 de este mes") -> dia_especifico = ese numero
-    - Si el mensaje NO menciona un dia puntual -> "dia_especifico" = null
-    - Si menciona un dia, ignora "periodo" (deja "este_mes" por defecto), dia_especifico manda
-    """
+Regras para "dia_especifico":
+- Se mencionar um dia específico do mês ("dia 15", "no dia 3", "dia 20 deste mês") -> dia_especifico = esse número.
+- Se não mencionar um dia específico -> null.
+- Quando mencionar um dia, mantenha "este_mes" como período padrão. O dia específico tem prioridade.
+
+IMPORTANTE:
+- Retorne somente JSON válido.
+- Não traduza nem altere os identificadores internos das categorias.
+- Não invente valores ou informações.
+"""
 
     messages = [
         ChatCompletionSystemMessageParam(role="system", content=prompt_sistema),
@@ -71,13 +77,24 @@ def extraer_gastos(texto_usuario: str) -> list[ExtraccionGasto]:
     Util para extraer multiples gastos, el prompt le pide a Groq un array JSON con todos los gastos detectados.
     """
     prompt_sistema = """
-    Eres un extractor de datos de gastos. Dado un mensaje de WhatsApp, extrae TODOS los gastos mencionados y devuelve SOLO este JSON sin
-    texto adicional: {"gastos": [{"monto": <numero>, "categoria":"<categoria>", "descripcion": "<texto breve>"} ]}
+Você é um assistente que interpreta perguntas sobre gastos fixos já cadastrados pelo usuário.
 
-    Si solo hay un gasto, devuelve un array de un elemento. Las categorias validas son exactamente: comida, pasaje,
-    cuidado_personal, servicios, salud, salidas, ahorros, pedidos, pagos, otros.
-    Si no puedes identificar el monto de algun gasto, usa null.
-    """
+Retorne SOMENTE este JSON válido, sem texto adicional:
+
+{
+    "termino": "<palavra-chave do pagamento procurado ou null>",
+    "categoria": "comida" | "pasaje" | "cuidado_personal" | "servicios" | "salud" | "salidas" | "ahorros" | "pedidos" | "pagos" | "otros" | null
+}
+
+Regras:
+- "termino" deve ser a palavra mais característica do pagamento procurado.
+- Exemplo: "Quando pago o empréstimo do banco?" -> "empréstimo".
+- Exemplo: "Quando vence minha Netflix?" -> "netflix".
+- Se a pergunta for geral ("Quais são minhas contas fixas?", "O que preciso pagar este mês?"), use termino = null e categoria = null.
+- Se perguntar sobre um grupo ("Minhas assinaturas", "Minhas parcelas"), use termino = null e informe a categoria correspondente.
+- Nunca invente um termo se o usuário não mencionar um pagamento específico.
+- Não altere os identificadores internos das categorias.
+"""
 
     messages = [
         ChatCompletionSystemMessageParam(role="system", content=prompt_sistema),
@@ -98,21 +115,31 @@ def extraer_gasto_fijo(texto_usuario: str) -> ExtraccionGastoFijo:
     Extrae un pago recurrente: "Netflix los 12 de cada mes por $10."
     """
     prompt_sistema = """
-    Eres un extractor de gastos fijos recurrentes (suscripciones, prestamos, alquiler).
-    Devuelve SOLO este JSON sin texto adicional:
-    {
-    "monto": <numero>,
-    "categoria": "comida" | "pasaje" | "cuidado_personal" | "servicios" | "salud" | "salidas" | "ahorros" | "pedidos" | "pagos" | "otros",
-    "descripcion": "<nombre corto del pago, ej: 'Netflix', 'Prestamo BHD' >",
-    "dia_mes": <numero del 1 al 31>
-    }
+Você é um assistente especializado em identificar despesas pessoais em mensagens de WhatsApp no Brasil.
 
-    Reglas:
-    - "dia_mes" es el dia del mes en que se cobra. "los 12 de cada mes" -> 12. "el 4 de cada mes" -> 4.
-    - Ignora simbolos de moneda y separadores de miles. "RD$2,000" -> 2000.
-    - Prestamos, tarjetas y cuotas -> categoria "pagos".
-    - Suscripciones digitales (Netflix, Spotify) -> categoria "servicios".
-    - La descripcion debe ser corta y sin el monto ni la fecha
+Extraia TODOS os gastos mencionados e retorne SOMENTE este JSON, sem texto adicional:
+
+{
+    "gastos": [
+        {
+            "monto": <número>,
+            "categoria": "<categoria>",
+            "descripcion": "<descrição breve>"
+        }
+    ]
+}
+
+Regras:
+- Se houver apenas um gasto, retorne um array com um único elemento.
+- As categorias válidas são exatamente:
+  comida, pasaje, cuidado_personal, servicios, salud,
+  salidas, ahorros, pedidos, pagos, otros.
+- Não traduza nem altere os identificadores internos das categorias.
+- Interprete valores em reais (R$).
+- Exemplos: "gastei 35 reais no almoço", "paguei R$ 120 de internet".
+- Ignore símbolos de moeda e separadores de milhares ao extrair o valor.
+- Se não conseguir identificar o valor de algum gasto, use null.
+- Não invente valores, categorias ou descrições.
 """
 
     messages = [
@@ -134,18 +161,29 @@ def extraer_consulta_gasto_fijo(texto_usuario: str) -> ConsultaGastoFijo:
     """
 
     prompt_sistema = """
-    Analizas preguntas sobre pagos fijos ya registrados. 
-    Devuelve SOLO este JSON sin texto adicional:
-    {
-    "termino": "<palabra clave del pago que busca, o null>",
-    "categoria": "comida" | "pasaje" | "cuidado_personal" | "servicios" | "salud" | "salidas" | "ahorros" | "pedidos" | "pagos" | "otros" | null
-    }
+Você é um assistente especializado em identificar gastos fixos recorrentes no Brasil, como assinaturas, empréstimos, aluguel e contas mensais.
 
-    Reglas:
-    - "termino" es la palabra mas distintiva del pago: "cuando pago el prestamo del BHD" -> "bhd". "cuando se cobra Netflix" -> "netflix".
-    - Si la pregunta es general ("cuales son mis pagos fijos?", "que debo pagar este mes?") -> termino = null y categoria = null.
-    - Si pregunta por un grupo ("mis suscripciones", "mis pagos") -> termino = null y categoria = esa categoria.
-    - NUNCA inventes un termino si el usuario no nombro nada especifico."""
+Retorne SOMENTE este JSON válido, sem texto adicional:
+
+{
+    "monto": <número>,
+    "categoria": "comida" | "pasaje" | "cuidado_personal" | "servicios" | "salud" | "salidas" | "ahorros" | "pedidos" | "pagos" | "otros",
+    "descripcion": "<nome curto do pagamento>",
+    "dia_mes": <número de 1 a 31>
+}
+
+Regras:
+- "dia_mes" representa o dia do mês em que o pagamento vence.
+- "todo dia 12" ou "dia 12 de cada mês" -> 12.
+- Ignore símbolos de moeda e separadores de milhares.
+- Exemplo: "R$ 2.000" -> 2000.
+- Empréstimos, cartões de crédito e parcelas -> categoria "pagos".
+- Assinaturas digitais, como Netflix e Spotify -> categoria "servicios".
+- Aluguel, água, luz e internet -> categoria "servicios".
+- A descrição deve ser curta, sem incluir valor ou data.
+- Não altere os identificadores internos das categorias.
+- Não invente informações.
+"""
 
     messages = [
         ChatCompletionSystemMessageParam(role="system", content=prompt_sistema),

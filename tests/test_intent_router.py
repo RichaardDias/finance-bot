@@ -114,3 +114,30 @@ def test_detecta_categoria_ignorando_mayusculas_y_espacios():
 
 def test_categoria_directa_exige_el_mensaje_completo():
     assert detectar_categoria_directa("gasté en comida") is None
+
+
+@pytest.mark.parametrize("texto", [
+    "gastei R$ 35 no almoço",
+    "paguei R$ 120 de internet",
+    "comprei um lanche por 25",
+])
+def test_gastos_em_portugues_sao_reconhecidos(texto):
+    assert detectar_intenciones(texto) == [Intencion.REGISTRAR_GASTO]
+
+
+@pytest.mark.parametrize("texto", [
+    "Netflix todo dia 10 por R$ 40",
+    "academia mensal R$ 89",
+    "internet todos os meses por R$ 100",
+])
+def test_gastos_fixos_em_portugues_sao_reconhecidos(texto):
+    assert detectar_intenciones(texto) == [Intencion.REGISTRAR_GASTO_FIJO]
+
+
+@pytest.mark.parametrize("texto", [
+    "quanto gastei este mês?",
+    "qual foi meu gasto com alimentação?",
+    "quanto tenho de despesas?",
+])
+def test_perguntas_em_portugues_sao_reconhecidas(texto):
+    assert detectar_intenciones(texto) == [Intencion.PREGUNTA]

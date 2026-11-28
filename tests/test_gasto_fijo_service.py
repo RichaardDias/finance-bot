@@ -47,14 +47,23 @@ def test_formatear_dias(dias, esperado):
 def test_desactivar_saca_el_gasto_de_los_activos(db, usuario):
     gf = crear_gasto_fijo(db, usuario.id, 500, CategoriaGasto.SERVICIOS, "Netflix", 12)
 
-    desactivar_gasto_fijo(db, gf.id)
+    desactivar_gasto_fijo(db, gf.id, usuario.id)
 
     assert obtener_activos(db, usuario.id) == []
 
 
-def test_desactivar_id_inexistente_devuelve_none(db):
-    assert desactivar_gasto_fijo(db, 999) is None
+def test_desactivar_id_inexistente_devuelve_none(db, usuario):
+    assert desactivar_gasto_fijo(db, 999, usuario.id) is None
 
+def test_usuario_nao_pode_desativar_gasto_fixo_de_outro_usuario(db, usuario):
+    gf = crear_gasto_fijo(
+        db, usuario.id, 500, CategoriaGasto.SERVICIOS, "Netflix", 12
+    )
+
+    resultado = desactivar_gasto_fijo(db, gf.id, usuario.id + 1)
+
+    assert resultado is None
+    assert len(obtener_activos(db, usuario.id)) == 1
 
 def test_buscar_por_descripcion_parcial_y_sin_acentos(db, usuario):
     crear_gasto_fijo(db, usuario.id, 8000, CategoriaGasto.PAGOS, "Préstamo BHD", 4)
@@ -108,3 +117,16 @@ def test_responder_por_categoria_filtra(db, usuario):
     assert respuesta.startswith("📍 Tus pagos fijos de servicios:")
     assert "Netflix" in respuesta and "(*es hoy*)" in respuesta
     assert "Prestamo" not in respuesta
+
+@pytest.mark.usefixtures("hoy_fijo")
+def test_responder_por_termino_encontra_pagamento_fixo(db, usuario):
+    crear_gasto_fijo(
+        db, usuario.id, 8000, CategoriaGasto.PAGOS, "Prestamo BHD", 12
+    )
+
+    resposta = responder_gasto_fijo(db, usuario.id, termino="bhd")
+
+    assert resposta.startswith("📍 Pagos fijos de 'bhd':")
+    assert "Prestamo BHD" in resposta
+    assert "RD$8,000.00" in resposta
+    assert "Total mensual: *RD$8,000.00*" in resposta

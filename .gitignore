@@ -20,3 +20,8 @@ __pycache__/
 # Sistema operativo
 .DS_Store
 Thumbs.db
+
+# Cobertura de testes
+.coverage
+.coverage.*
+htmlcov/

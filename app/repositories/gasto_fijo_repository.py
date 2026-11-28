@@ -37,11 +37,16 @@ def obtener_activos_por_categoria(db: Session, usuario_id: int, categoria: Categ
         .all()
     )
 
-def desactivar_gasto_fijo(db: Session, gasto_fijo_id: int):
+def desactivar_gasto_fijo(db: Session, gasto_fijo_id: int, usuario_id: int):
     """
-    Cancelar suscripcion = marcar inactiva, no borrarla
+    Desativa um gasto fixo somente se pertencer ao usuário informado.
     """
-    gasto_fijo = db.query(GastoFijo).filter(GastoFijo.id == gasto_fijo_id).first()
+    gasto_fijo = (
+        db.query(GastoFijo)
+        .filter(GastoFijo.id == gasto_fijo_id)
+        .filter(GastoFijo.usuario_id == usuario_id)
+        .first()
+    )
     if gasto_fijo is None:
         return None
     gasto_fijo.activo = False
