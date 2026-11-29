@@ -1,3 +1,4 @@
+from fastapi.responses import PlainTextResponse
 from fastapi import APIRouter, Request, Query, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.core.config import settings
@@ -21,7 +22,7 @@ async def verificar_webhook(
     challenge tal cual -- así Meta sabe que la conexión es legítima.
     """
     if hub_mode == "subscribe" and hub_verify_token == settings.meta_verify_token:
-        return int(hub_challenge)
+        return PlainTextResponse(content=hub_challenge)
     raise HTTPException(status_code=403, detail="Token de verificación inválido")
 
 
